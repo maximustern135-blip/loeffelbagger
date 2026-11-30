@@ -1,0 +1,37 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pflegelager</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#183f37;font:18px system-ui}main{max-width:1080px;margin:auto;padding:clamp(20px,5vw,56px)}h1{font:normal clamp(40px,7vw,74px) Georgia;margin:16px 0}header{border-bottom:2px solid;padding-bottom:18px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:16px;margin:24px 0}article,details{background:white;padding:22px;border:1px solid #cdd8ce;border-radius:16px}h2{margin:0;font-size:23px;overflow-wrap:anywhere}strong{font-size:52px;font-weight:500}button,input,select{font:inherit;padding:12px;border:1px solid #a4b6ac;border-radius:9px}button{background:#205d4f;color:white;cursor:pointer}button:disabled{background:#687772}article button{width:100%}form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-top:18px}label{display:grid;gap:5px}input,select{max-width:100%}summary{cursor:pointer;padding:8px}#status{min-height:1.5em}</style>
+<main><header><h1>Pflegelager</h1>Welchen Artikel hast du entnommen?</header><p id="status" role="status"></p><section id="cards"></section><details open><summary>Bestand verwalten</summary><form id="edit"><label>Artikelname<input id="item" list="names" required maxlength="80" placeholder="z. B. Feuchttücher"></label><datalist id="names"></datalist><label>Aktueller Bestand in Stück<input id="qty" type="number" min="0" max="999999" step="1" required></label><button>Bestand speichern</button></form></details><p>Gespeichert auf diesem Gerät in diesem Browser.</p></main>
+<script>
+const key='loeffelbagger-pflegelager-v1';
+const cards=document.querySelector('#cards'), names=document.querySelector('#names'), notice=document.querySelector('#status'), item=document.querySelector('#item'), qty=document.querySelector('#qty'), form=document.querySelector('#edit');
+let rows=[];
+function load(){
+ try{
+ rows=JSON.parse(localStorage.getItem(key)||'[]');
+ if(!Array.isArray(rows)||!rows.every(r=>r&&typeof r.name==='string'&&Number.isSafeInteger(r.qty)&&r.qty>=0))throw Error();
+ render();
+ }catch{form.querySelector('button').disabled=true;cards.replaceChildren();notice.textContent='Der gespeicherte Bestand lässt sich nicht lesen.'}
+}
+function save(next,message){
+ try{localStorage.setItem(key,JSON.stringify(next));rows=next;render();notice.textContent=message;return true}
+ catch{notice.textContent='Speichern fehlgeschlagen. Bitte Browserspeicher prüfen.';return false}
+}
+function render(){
+ cards.replaceChildren();names.replaceChildren();
+ if(!rows.length)cards.textContent='Lege unten den ersten Artikel mit seiner Stückzahl an.';
+ for(const row of rows){
+ const card=document.createElement('article'),title=document.createElement('h2'),count=document.createElement('strong'),line=document.createElement('p'),button=document.createElement('button'),option=document.createElement('option');
+ title.textContent=option.value=row.name;names.append(option);count.textContent=row.qty;line.append(count,' Stück');
+ button.textContent=row.qty?'1 Stück entnehmen':'Leer';button.disabled=!row.qty;button.setAttribute('aria-label',row.name+' – '+button.textContent);
+ button.onclick=()=>save(rows.map(r=>r===row?{...r,qty:r.qty-1}:r),row.name+' · 1 Stück entnommen');
+ card.append(title,line,button);cards.append(card)
+ }
+}
+form.onsubmit=e=>{
+ e.preventDefault();const name=item.value.trim();if(!name){item.focus();return}
+ const amount=Number(qty.value),existing=rows.find(r=>r.name.toLocaleLowerCase('de')===name.toLocaleLowerCase('de'));
+ const next=existing?rows.map(r=>r===existing?{...r,qty:amount}:r):[...rows,{name,qty:amount}];
+ if(save(next,name+' · Bestand gespeichert'))form.reset()
+};
+load();window.addEventListener('storage',e=>{if(e.key===key||e.key===null)load()});
+</script></html>
